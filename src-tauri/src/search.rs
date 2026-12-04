@@ -234,6 +234,27 @@ pub struct TaskHit {
     pub mtime_ms: u64,
 }
 
+/// Line number (from 1) and text of every unticked task in `text`, skipping fenced code blocks.
+fn open_tasks(text: &str) -> Vec<(u32, String)> {
+    let mut out = Vec::new();
+    let mut in_fence = false;
+    for (n, line) in text.lines().enumerate() {
+        let t = line.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        // task_box points at the character inside "[ ]"; a space there means unticked.
+        if let Some(at) = crate::edit::task_box(line).filter(|&at| line.as_bytes()[at] == b' ') {
+            out.push((n as u32 + 1, line[at + 2..].trim().to_string()));
+        }
+    }
+    out
+}
+
 /// Every unticked task ("- [ ] ...") in the indexed Markdown files, skipping fenced code blocks.
 #[tauri::command]
 pub async fn list_tasks(app: AppHandle, roots: Vec<String>) -> AppResult<Vec<TaskHit>> {
@@ -260,26 +281,12 @@ pub async fn list_tasks(app: AppHandle, roots: Vec<String>) -> AppResult<Vec<Tas
                 continue;
             }
             let mtime_ms = crate::seen::mtime_ms(&meta);
-            let mut in_fence = false;
-            for (n, line) in text.lines().enumerate() {
-                let t = line.trim_start();
-                if t.starts_with("```") || t.starts_with("~~~") {
-                    in_fence = !in_fence;
-                    continue;
-                }
-                if in_fence {
-                    continue;
-                }
-                // task_box points at the character inside "[ ]"; a space there means unticked.
-                let Some(at) = crate::edit::task_box(line).filter(|&at| line.as_bytes()[at] == b' ')
-                else {
-                    continue;
-                };
+            for (line, text) in open_tasks(&text) {
                 hits.push(TaskHit {
                     path: path.to_string_lossy().to_string(),
                     rel: rel.clone(),
-                    line: n as u32 + 1,
-                    text: line[at + 2..].trim().to_string(),
+                    line,
+                    text,
                     mtime_ms,
                 });
                 if hits.len() >= MAX_TASKS {
@@ -405,4 +412,45 @@ pub async fn palette_query(
     .await
     .map_err(|e| crate::error::AppError::Io(std::io::Error::other(e.to_string())))?;
     Ok(hits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_tasks_lists_unticked_tasks_outside_fences() {
+        let text = "# Plan\n- [ ] first\n- [x] done\n> - [ ] quoted\n```\n- [ ] in code\n```\n1. [ ] numbered\n-[ ] no space\n";
+        let tasks = open_tasks(text);
+        assert_eq!(
+            tasks,
+            vec![
+                (2, "first".to_string()),
+                (4, "quoted".to_string()),
+                (8, "numbered".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn walk_lists_a_file_once_when_roots_overlap() {
+        let dir = std::env::temp_dir().join(format!("readout-walk-test-{}", std::process::id()));
+        let sub = dir.join("watched");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(dir.join("a.md"), "# A").unwrap();
+        std::fs::write(sub.join("b.md"), "# B").unwrap();
+        std::fs::write(sub.join("notes.txt"), "not markdown").unwrap();
+        let roots = vec![
+            dir.to_string_lossy().to_string(),
+            sub.to_string_lossy().to_string(),
+        ];
+        let files = walk(&roots, &["md".to_string()], &[]);
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut names: Vec<String> = files
+            .iter()
+            .map(|f| f.path.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["a.md", "b.md"]);
+    }
 }

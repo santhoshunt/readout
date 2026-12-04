@@ -1,7 +1,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 use crate::error::{AppError, AppResult};
 
@@ -16,9 +16,9 @@ fn io(message: impl Into<String>) -> AppError {
 /// the same print stylesheet that window.print() uses.
 #[tauri::command]
 pub async fn print_pdf(window: WebviewWindow, dest: String) -> AppResult<()> {
-    if !dest.to_lowercase().ends_with(".pdf") {
-        return Err(AppError::ReadOnly("PDF exports are saved as .pdf files.".into()));
-    }
+    let dest = crate::edit::take_grant(window.app_handle(), &dest, &["pdf"])?
+        .to_string_lossy()
+        .to_string();
     let (tx, rx) = mpsc::channel::<Done>();
     window
         .with_webview(move |wv| {

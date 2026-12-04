@@ -1,6 +1,6 @@
 [package]
 name = "readout"
-version = "0.3.0"
+version = "0.3.1"
 description = "A Markdown viewer for Windows that opens files in tabs and watches AI agent output folders"
 authors = ["Santhosh K"]
 license = "MIT"

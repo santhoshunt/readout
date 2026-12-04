@@ -1,4 +1,3 @@
-import { save } from '@tauri-apps/plugin-dialog'
 import { api, baseName, errorText } from './ipc'
 import { applyTheme } from './theme/elements'
 import { settings } from './stores/settings.svelte'
@@ -53,11 +52,7 @@ async function collectCss(withFonts: boolean): Promise<string> {
 
 /** Saves the rendered document as one self-contained .html file: styles, diagrams, math and images included. */
 export async function exportHtml(root: HTMLElement, sourcePath: string) {
-  const dest = await save({
-    title: 'Export as HTML',
-    defaultPath: sourcePath.replace(/\.(md|markdown)$/i, '') + '.html',
-    filters: [{ name: 'Web page', extensions: ['html'] }],
-  })
+  const dest = await api.pickExport('Export as HTML', sourcePath.replace(/\.(md|markdown)$/i, '') + '.html', 'html')
   if (!dest) return
   ui.say('Exporting…')
   try {
@@ -113,11 +108,7 @@ async function diagramsSettled(root: HTMLElement, ms = 15000) {
 }
 
 export async function exportPdf(sourcePath: string, root: HTMLElement | null) {
-  const dest = await save({
-    title: 'Export as PDF',
-    defaultPath: sourcePath.replace(/\.(md|markdown)$/i, '') + '.pdf',
-    filters: [{ name: 'PDF document', extensions: ['pdf'] }],
-  })
+  const dest = await api.pickExport('Export as PDF', sourcePath.replace(/\.(md|markdown)$/i, '') + '.pdf', 'pdf')
   if (!dest) return
   ui.say('Saving PDF…')
   const s = settings.value
@@ -137,11 +128,7 @@ export async function exportPdf(sourcePath: string, root: HTMLElement | null) {
 /** Saves a rendered diagram as an SVG file, or as a PNG drawn from that SVG at twice its size. */
 export async function exportDiagram(svg: SVGSVGElement, sourcePath: string, format: 'svg' | 'png') {
   const base = sourcePath.replace(/\.(md|markdown)$/i, '') + '-diagram'
-  const dest = await save({
-    title: `Save diagram as ${format.toUpperCase()}`,
-    defaultPath: `${base}.${format}`,
-    filters: [{ name: format === 'svg' ? 'SVG image' : 'PNG image', extensions: [format] }],
-  })
+  const dest = await api.pickExport(`Save diagram as ${format.toUpperCase()}`, `${base}.${format}`, format)
   if (!dest) return
   const clone = svg.cloneNode(true) as SVGSVGElement
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')

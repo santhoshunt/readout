@@ -8,6 +8,7 @@ Readout is a Markdown viewer for Windows. It opens every file as a tab in one wi
 
 - Opens `.md` files in browser-style tabs. A second double-click, a multi-select in Explorer, or `readout file.md` in a terminal adds tabs to the running window. Links open in the same tab, with back and forward (Alt+Left, Alt+Right).
 - An explorer and an outline that collapse to a thin strip and resize by dragging their edge, plus a status bar with the word count and reading time.
+- The ⋯ button at the top right of the tab bar lists the main actions with their shortcuts, and the gear next to it opens Settings.
 - Watches folders you choose. New and changed Markdown files get badges in the explorer, open files reload in place, changed sections are highlighted, and "View changes" shows them side by side against the version you last read. A file that changes in a background tab raises a notice.
 - Follow mode keeps a growing file scrolled to the end.
 - Renders GitHub Flavored Markdown: tables, task lists, footnotes, alerts such as `> [!NOTE]`, front matter, syntax-highlighted code, KaTeX math, Mermaid and Graphviz diagrams, and local or remote images. Click an image or a diagram to zoom and pan.
@@ -16,7 +17,7 @@ Readout is a Markdown viewer for Windows. It opens every file as a tab in one wi
 - Quick open (Ctrl+P) with a preview and highlighted matches: type a file name, `>` for commands, `@` for headings in this file, `#` for headings in every file, `?` for text in every file, `%` for open tabs, `*` for bookmarks. Ctrl+Shift+F searches the text of every file.
 - Split view (Ctrl+\) puts two documents side by side. Ctrl+Tab switches tabs in the order you last used them. Tabs that share a file name show their folder.
 - A tasks panel lists every unticked `- [ ]` task across your folders; tick them from there.
-- Export a document as one self-contained HTML file or straight to PDF, save a diagram as SVG or PNG, copy a link to any heading, or present the document as slides split at each `---` (or at each top-level heading when there is none).
+- Export a document as one self-contained HTML file or straight to PDF (only to the file you pick in the save dialog), save a diagram as SVG or PNG, copy a link to any heading, or present the document as slides split at each `---` (or at each top-level heading when there is none).
 - The text column can fill the window on a wide monitor (Ctrl+Alt+W), or use the Narrow, Medium or Wide preset.
 - Dark theme by default, a light theme, or follow Windows. Every element color is editable in Settings, Element colors. Animations turn off when Windows "Animation effects" is off.
 - Works offline. Update checks are off until you switch them on.

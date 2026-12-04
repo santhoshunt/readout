@@ -6,16 +6,25 @@
   import { tabs } from '../lib/stores/tabs.svelte'
   import { ui } from '../lib/stores/ui.svelte'
   import { workspace } from '../lib/stores/workspace.svelte'
+  import type { Command } from '../lib/commands'
   import Icon from './Icon.svelte'
+  import MoreMenu from './MoreMenu.svelte'
   import TabList from './TabList.svelte'
   import TabMenu from './TabMenu.svelte'
 
-  type Props = { onclosetab: (i: number, force?: boolean) => Promise<boolean> }
-  let { onclosetab }: Props = $props()
+  type Props = { onclosetab: (i: number, force?: boolean) => Promise<boolean>; commands: Command[] }
+  let { onclosetab, commands }: Props = $props()
 
   let dragFrom = -1
   let strip: HTMLDivElement
   let listOpen = $state(false)
+  let more = $state<{ right: number; top: number } | null>(null)
+
+  function toggleMore(e: MouseEvent) {
+    if (more) return (more = null)
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    more = { right: innerWidth - r.right, top: r.bottom + 4 }
+  }
   let menu = $state<{ index: number; x: number; y: number } | null>(null)
 
   const pageNames: Record<string, string> = { settings: 'Settings', appearance: 'Element colors', diff: 'Changes' }
@@ -99,10 +108,14 @@
     <button class="icon-btn" class:on={listOpen} aria-label="Open tabs" title="Open tabs" onclick={() => (listOpen = !listOpen)}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
+    <button class="icon-btn" class:on={!!more} aria-label="More actions" title="More actions" onclick={toggleMore}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor" /><circle cx="8" cy="8" r="1.4" fill="currentColor" /><circle cx="12.5" cy="8" r="1.4" fill="currentColor" /></svg>
+    </button>
     <button class="icon-btn" class:on={ui.page === 'settings'} aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (ui.page = ui.page === 'settings' ? null : 'settings')}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor">{#each [0, 45, 90, 135, 180, 225, 270, 315] as a}<rect x="6.6" y="1" width="2.8" height="3.2" rx="0.6" transform="rotate({a} 8 8)" />{/each}</g><circle cx="8" cy="8" r="4.3" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="8" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
     </button>
   </div>
   {#if listOpen}<TabList onclose={() => (listOpen = false)} />{/if}
+  {#if more}<MoreMenu {commands} {...more} onclose={() => (more = null)} />{/if}
   {#if menu}<TabMenu {...menu} onclose={() => (menu = null)} {onclosetab} />{/if}
 </div>

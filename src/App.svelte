@@ -3,6 +3,8 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { getVersion } from '@tauri-apps/api/app'
+  import { openUrl } from '@tauri-apps/plugin-opener'
   import { api, baseName, errorText, onFileChanged, onFilesOpened, pathKey, type Session } from './lib/ipc'
   import { buildCommands, keyName, type Actions } from './lib/commands'
   import { editors } from './lib/editors'
@@ -37,6 +39,8 @@
   import Viewer from './components/Viewer.svelte'
 
   let ready = $state(false)
+  // The version that last ran, kept in the session so an update can say what changed, once.
+  let lastVersion = $state('')
   let viewing = $state<Element | null>(null)
   let dragging = $state(false)
   let chord = false
@@ -354,6 +358,7 @@
       recentFolders: $state.snapshot(workspace.recentFolders),
       roots: $state.snapshot(workspace.roots),
       bookmarks: $state.snapshot(tabs.bookmarks),
+      lastVersion,
     }
   }
 
@@ -421,6 +426,16 @@
         }),
       )
       ready = true
+      const version = await getVersion()
+      // A first install has no tabs or history yet, so there is nothing "new" to point at.
+      if (saved.lastVersion !== version && (saved.tabs.length || saved.recentFiles.length)) {
+        ui.toast('updated', `Readout updated to ${version}. The ⋯ button at the top right lists the newer actions.`, {
+          label: "What's new",
+          run: () => openUrl(`https://github.com/santhoshunt/readout/releases/tag/v${version}`),
+        })
+      }
+      // State, so the debounced session save below picks it up.
+      lastVersion = version
       // The opt-in daily update check waits a few seconds so it never slows startup.
       updateTimer = setTimeout(() => checkForUpdates(false, saveSessionNow), 5000)
     })()
@@ -476,7 +491,7 @@
 <svelte:window onkeydown={onKey} onkeyup={(e) => e.key === 'Control' && commitSwitch()} onblur={() => commitSwitch()} />
 
 <div class="app" style="position: relative">
-  <TabBar onclosetab={closeTab} />
+  <TabBar onclosetab={closeTab} {commands} />
   <div class="body">
     {#if s}
       <SidePanel side="left" open={s.explorer.showExplorer} width={layout.explorerWidth} label="explorer" shortcut="Ctrl+B"

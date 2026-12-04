@@ -51,6 +51,7 @@ export type Session = {
   recentFolders: string[]
   roots: string[]
   bookmarks: string[]
+  lastVersion: string
 }
 
 export type AppError = { kind: 'NotFound' | 'Io' | 'Settings' | 'Editor' | 'Conflict' | 'ReadOnly'; message: string }
@@ -80,6 +81,8 @@ export const api = {
   searchText: (query: string, roots: string[], caseSensitive: boolean) =>
     invoke<TextHit[]>('search_text', { query, roots, caseSensitive }),
   diffFile: (path: string) => invoke<DiffRow[]>('diff_file', { path }),
+  pickExport: (title: string, defaultPath: string, ext: 'html' | 'svg' | 'png' | 'pdf') =>
+    invoke<string | null>('pick_export', { title, defaultPath, ext }),
   writeExport: (dest: string, content: string) => invoke<void>('write_export', { dest, content }),
   writeExportBytes: (dest: string, bytes: number[]) => invoke<void>('write_export_bytes', { dest, bytes }),
   printPdf: (dest: string) => invoke<void>('print_pdf', { dest }),

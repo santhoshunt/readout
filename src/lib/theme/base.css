@@ -103,6 +103,7 @@ input:focus, select:focus { border-color: var(--el-accent); }
 .ctxmenu button:disabled { color: var(--el-chromeMuted); opacity: 0.6; cursor: default; }
 .ctxmenu .sep { height: 1px; background: var(--el-chromeBorder); margin: 4px 6px; }
 .ctxmenu .with-icon { display: flex; align-items: center; gap: 8px; }
+.ctxmenu.more-menu { min-width: 260px; transform-origin: top right; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--el-badgeNew); flex: none; }
 .dot.changed { background: var(--el-badgeChanged); }
 

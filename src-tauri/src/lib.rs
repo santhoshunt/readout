@@ -37,6 +37,20 @@ fn focus_main(app: &AppHandle) {
     }
 }
 
+/// The window may only show Readout's own pages. Links in documents open through the opener plugin,
+/// so this only stops the app itself from being navigated away, losing unsaved edits.
+fn allowed_navigation(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" => true,
+        "http" | "https" => {
+            url.host_str() == Some("tauri.localhost")
+                // The dev server from build.devUrl, in `tauri dev` only.
+                || (cfg!(debug_assertions) && url.host_str() == Some("localhost") && url.port() == Some(5173))
+        }
+        _ => url.as_str() == "about:blank",
+    }
+}
+
 pub fn run() {
     let cwd = std::env::current_dir().unwrap_or_default();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -52,6 +66,11 @@ pub fn run() {
             let _ = app.emit("files-opened", FilesOpened { paths });
             focus_main(app);
         }))
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("nav-guard")
+                .on_navigation(|_, url| allowed_navigation(url))
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -61,6 +80,7 @@ pub fn run() {
         .manage(search::SearchState(Mutex::new(search::Index::default())))
         .manage(watch::WatchState(Mutex::new(None)))
         .manage(edit::OwnWrites(Mutex::new(Default::default())))
+        .manage(edit::ExportGrant(Mutex::new(None)))
         .register_asynchronous_uri_scheme_protocol("readout-file", protocol::handle)
         .setup(|app| {
             seen::cleanup(app.handle());
@@ -89,6 +109,7 @@ pub fn run() {
             edit::read_source,
             edit::save_file,
             edit::toggle_task,
+            edit::pick_export,
             edit::write_export,
             edit::write_export_bytes,
             export::print_pdf,

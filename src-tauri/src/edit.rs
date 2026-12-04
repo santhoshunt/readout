@@ -1,9 +1,10 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::error::{AppError, AppResult};
 use crate::render::{PLAIN_TEXT_LIMIT, read_text};
@@ -205,27 +206,109 @@ pub fn toggle_task(
     write_atomic(&app, &p, &lines.concat())
 }
 
-/// Writes an exported page or diagram. Only .html and .svg targets, which come from the save dialog.
+/// The file the user picked in the last export save dialog. Export writes accept only this path,
+/// once, so a script in a document can't write files anywhere it likes.
+pub struct ExportGrant(pub Mutex<Option<PathBuf>>);
+
+const EXPORT_KINDS: [(&str, &str); 4] = [
+    ("html", "Web page"),
+    ("svg", "SVG image"),
+    ("png", "PNG image"),
+    ("pdf", "PDF document"),
+];
+
+/// Shows the save dialog for an export and remembers the chosen file. None when cancelled.
 #[tauri::command]
-pub fn write_export(dest: String, content: String) -> AppResult<()> {
-    let lower = dest.to_lowercase();
-    if !lower.ends_with(".html") && !lower.ends_with(".svg") {
-        return Err(AppError::ReadOnly(
-            "Exports are saved as .html or .svg files.".into(),
-        ));
+pub async fn pick_export(
+    app: AppHandle,
+    title: String,
+    default_path: String,
+    ext: String,
+) -> AppResult<Option<String>> {
+    let Some((ext, name)) = EXPORT_KINDS.iter().find(|(e, _)| *e == ext) else {
+        return Err(AppError::ReadOnly("Unknown export type.".into()));
+    };
+    let suggested = Path::new(&default_path);
+    let mut dialog = app.dialog().file().set_title(title).add_filter(*name, &[*ext]);
+    if let Some(dir) = suggested.parent().filter(|d| d.is_dir()) {
+        dialog = dialog.set_directory(dir);
     }
-    std::fs::write(&dest, content)?;
+    if let Some(file) = suggested.file_name() {
+        dialog = dialog.set_file_name(file.to_string_lossy());
+    }
+    // An async command runs off the main thread, so blocking here doesn't freeze the window.
+    let picked = dialog.blocking_save_file().and_then(|p| p.into_path().ok());
+    *app.state::<ExportGrant>().0.lock().unwrap() = picked.clone();
+    Ok(picked.map(|p| p.to_string_lossy().to_string()))
+}
+
+/// Ok when `dest` is the granted file and has one of `exts`.
+pub(crate) fn check_grant(granted: Option<PathBuf>, dest: &str, exts: &[&str]) -> AppResult<PathBuf> {
+    let refused = || AppError::ReadOnly("Exports are saved only to the file picked in the save dialog.".into());
+    let granted = granted.ok_or_else(refused)?;
+    if path_key(&granted) != path_key(Path::new(dest)) {
+        return Err(refused());
+    }
+    let ext = granted
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if !exts.contains(&ext.as_str()) {
+        return Err(refused());
+    }
+    Ok(granted)
+}
+
+/// Uses up the grant: a second write to the same file needs a new pick.
+pub(crate) fn take_grant(app: &AppHandle, dest: &str, exts: &[&str]) -> AppResult<PathBuf> {
+    let granted = app.state::<ExportGrant>().0.lock().unwrap().take();
+    check_grant(granted, dest, exts)
+}
+
+/// Writes an exported page or diagram to the .html or .svg file picked in the save dialog.
+#[tauri::command]
+pub fn write_export(app: AppHandle, dest: String, content: String) -> AppResult<()> {
+    let path = take_grant(&app, &dest, &["html", "svg"])?;
+    std::fs::write(path, content)?;
     Ok(())
 }
 
-/// Writes an exported diagram image. Only .png targets, which come from the save dialog.
+/// Writes an exported diagram image to the .png file picked in the save dialog.
 #[tauri::command]
-pub fn write_export_bytes(dest: String, bytes: Vec<u8>) -> AppResult<()> {
-    if !dest.to_lowercase().ends_with(".png") {
-        return Err(AppError::ReadOnly(
-            "Images are saved as .png files.".into(),
-        ));
-    }
-    std::fs::write(&dest, bytes)?;
+pub fn write_export_bytes(app: AppHandle, dest: String, bytes: Vec<u8>) -> AppResult<()> {
+    let path = take_grant(&app, &dest, &["png"])?;
+    std::fs::write(path, bytes)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_box_finds_the_box_in_list_items_only() {
+        assert_eq!(task_box("- [ ] a"), Some(3));
+        assert_eq!(task_box("  * [x] a"), Some(5));
+        assert_eq!(task_box("> - [X] quoted"), Some(5));
+        assert_eq!(task_box("12) [ ] numbered"), Some(5));
+        assert_eq!(task_box("- a [ ] b"), None);
+        assert_eq!(task_box("-[ ] no space"), None);
+        assert_eq!(task_box("plain text"), None);
+    }
+
+    #[test]
+    fn with_line_endings_restores_crlf() {
+        assert_eq!(with_line_endings("a\nb\n", true), "a\r\nb\r\n");
+        assert_eq!(with_line_endings("a\r\nb\n", false), "a\nb\n");
+    }
+
+    #[test]
+    fn check_grant_accepts_only_the_picked_file() {
+        let picked = PathBuf::from(r"C:\Exports\plan.pdf");
+        assert!(check_grant(Some(picked.clone()), r"C:\Exports\plan.pdf", &["pdf"]).is_ok());
+        assert!(check_grant(Some(picked.clone()), r"c:\exports\PLAN.pdf", &["pdf"]).is_ok());
+        assert!(check_grant(Some(picked.clone()), r"C:\Windows\evil.pdf", &["pdf"]).is_err());
+        assert!(check_grant(Some(picked), r"C:\Exports\plan.pdf", &["html"]).is_err());
+        assert!(check_grant(None, r"C:\Exports\plan.pdf", &["pdf"]).is_err());
+    }
 }

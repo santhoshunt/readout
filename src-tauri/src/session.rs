@@ -15,6 +15,8 @@ pub struct Session {
     pub roots: Vec<String>,
     /// Bookmarked file paths, newest first.
     pub bookmarks: Vec<String>,
+    /// The Readout version that last ran, so an update shows its notice once.
+    pub last_version: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
