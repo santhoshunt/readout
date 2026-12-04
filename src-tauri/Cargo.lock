@@ -3186,7 +3186,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "readout"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ammonia",
  "comrak",
@@ -3207,7 +3207,9 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "thiserror 2.0.21",
+ "webview2-com",
  "which",
+ "windows",
  "yaml-rust2",
 ]
 

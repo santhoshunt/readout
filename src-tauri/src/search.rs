@@ -55,6 +55,8 @@ pub fn invalidate(app: &AppHandle) {
 
 fn walk(roots: &[String], extensions: &[String], exclude: &[String]) -> Vec<IndexedFile> {
     let mut out = Vec::new();
+    // A watched folder inside an explorer root would otherwise list its files twice.
+    let mut seen = std::collections::HashSet::new();
     for root in roots {
         let base = Path::new(root);
         let excl = exclude.to_vec();
@@ -71,7 +73,10 @@ fn walk(roots: &[String], extensions: &[String], exclude: &[String]) -> Vec<Inde
                 return out;
             }
             let p = e.path();
-            if e.file_type().is_some_and(|t| t.is_file()) && is_markdown(p, extensions) {
+            if e.file_type().is_some_and(|t| t.is_file())
+                && is_markdown(p, extensions)
+                && seen.insert(p.to_string_lossy().to_lowercase())
+            {
                 let rel = p
                     .strip_prefix(base)
                     .unwrap_or(p)
@@ -207,6 +212,79 @@ pub async fn search_text(
             }
             if hits.len() >= MAX_TEXT_HITS {
                 break;
+            }
+        }
+        Ok(hits)
+    })
+    .await
+    .map_err(|e| crate::error::AppError::Io(std::io::Error::other(e.to_string())))?
+}
+
+const MAX_TASKS: usize = 2000;
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskHit {
+    pub path: String,
+    pub rel: String,
+    pub line: u32,
+    /// The task's text after the "[ ]" box.
+    pub text: String,
+    /// File modification time at scan time, sent back by toggle_task so a changed file is never overwritten.
+    pub mtime_ms: u64,
+}
+
+/// Every unticked task ("- [ ] ...") in the indexed Markdown files, skipping fenced code blocks.
+#[tauri::command]
+pub async fn list_tasks(app: AppHandle, roots: Vec<String>) -> AppResult<Vec<TaskHit>> {
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        refresh(&app2, roots);
+        let files: Vec<(PathBuf, String)> = {
+            let state = app2.state::<SearchState>();
+            let idx = state.0.lock().unwrap();
+            idx.files
+                .iter()
+                .map(|f| (f.path.clone(), f.rel.clone()))
+                .collect()
+        };
+        let mut hits = Vec::new();
+        for (path, rel) in files {
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let Ok((text, lossy)) = crate::render::read_text(&path) else {
+                continue;
+            };
+            if lossy || text.len() > crate::render::PLAIN_TEXT_LIMIT {
+                continue;
+            }
+            let mtime_ms = crate::seen::mtime_ms(&meta);
+            let mut in_fence = false;
+            for (n, line) in text.lines().enumerate() {
+                let t = line.trim_start();
+                if t.starts_with("```") || t.starts_with("~~~") {
+                    in_fence = !in_fence;
+                    continue;
+                }
+                if in_fence {
+                    continue;
+                }
+                // task_box points at the character inside "[ ]"; a space there means unticked.
+                let Some(at) = crate::edit::task_box(line).filter(|&at| line.as_bytes()[at] == b' ')
+                else {
+                    continue;
+                };
+                hits.push(TaskHit {
+                    path: path.to_string_lossy().to_string(),
+                    rel: rel.clone(),
+                    line: n as u32 + 1,
+                    text: line[at + 2..].trim().to_string(),
+                    mtime_ms,
+                });
+                if hits.len() >= MAX_TASKS {
+                    return Ok(hits);
+                }
             }
         }
         Ok(hits)

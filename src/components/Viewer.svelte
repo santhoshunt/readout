@@ -3,6 +3,8 @@
   import { motion } from '../lib/motion'
   import Panzoom, { type PanzoomObject } from '@panzoom/panzoom'
   import { openPath } from '@tauri-apps/plugin-opener'
+  import { exportDiagram } from '../lib/export'
+  import { tabs } from '../lib/stores/tabs.svelte'
 
   type Props = { source: Element; onclose: () => void }
   let { source, onclose }: Props = $props()
@@ -41,6 +43,15 @@
     navigator.clipboard.writeText((source as HTMLElement).dataset.source ?? '')
   }
 
+  function saveDiagram(format: 'svg' | 'png') {
+    const svg = source.querySelector('svg')
+    // Name the file after the document the diagram is in; in split view that may be the right-hand tab.
+    // The F2 preview's scroller carries the negative tab id.
+    const tabId = Math.abs(Number((source.closest('.doc-scroll') as HTMLElement | null)?.dataset.tab ?? 0))
+    const path = tabs.tabs.find((t) => t.id === tabId)?.path ?? tabs.current?.path ?? 'diagram.md'
+    if (svg) exportDiagram(svg, path, format)
+  }
+
   function openFile() {
     const src = (source as HTMLImageElement).src
     if (src.startsWith('http://readout-file.localhost/')) openPath(decodeURIComponent(new URL(src).pathname.slice(1)))
@@ -50,7 +61,11 @@
 <div class="viewer" transition:fade={{ duration: motion.dur() }}>
   <div class="bar">
     <span class="muted" style="margin-right:auto">Wheel to zoom, drag to pan, 0 to reset, Esc to close</span>
-    {#if isDiagram}<button onclick={copySource}>Copy source</button>{:else}<button onclick={openFile}>Open file</button>{/if}
+    {#if isDiagram}
+      <button onclick={copySource}>Copy source</button>
+      <button onclick={() => saveDiagram('svg')}>Save SVG</button>
+      <button onclick={() => saveDiagram('png')}>Save PNG</button>
+    {:else}<button onclick={openFile}>Open file</button>{/if}
     <button onclick={() => pz?.reset()}>Reset</button>
     <button onclick={onclose}>Close</button>
   </div>

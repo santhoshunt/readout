@@ -6,7 +6,7 @@
   import { api, baseName, errorText, onFileChanged, onFilesOpened, pathKey, type Session } from './lib/ipc'
   import { buildCommands, keyName, type Actions } from './lib/commands'
   import { editors } from './lib/editors'
-  import { exportHtml, printDocument } from './lib/export'
+  import { exportHtml, exportPdf, printDocument } from './lib/export'
   import { clampWidth } from './lib/layout'
   import { sourceLines } from './lib/render/enhance'
   import { settings } from './lib/stores/settings.svelte'
@@ -30,6 +30,9 @@
   import StartPage from './components/StartPage.svelte'
   import StatusBar from './components/StatusBar.svelte'
   import TabBar from './components/TabBar.svelte'
+  import TabSwitcher from './components/TabSwitcher.svelte'
+  import TasksPanel from './components/TasksPanel.svelte'
+  import Presentation from './components/Presentation.svelte'
   import Toast from './components/Toast.svelte'
   import Viewer from './components/Viewer.svelte'
 
@@ -37,6 +40,9 @@
   let viewing = $state<Element | null>(null)
   let dragging = $state(false)
   let chord = false
+  /** The rendered document presentation mode shows, captured when it starts. */
+  let presentSource = $state<HTMLElement | null>(null)
+  let presentPath = $state('')
 
   const MD = /\.(md|markdown|mdown|mkd|txt)$/i
 
@@ -106,6 +112,45 @@
 
   const saveSessionNow = () => api.saveSession(session())
 
+  /** Set while a key handler runs a command, so tab switching knows whether Ctrl is held. */
+  let ctrlHeld = false
+
+  /**
+   * Ctrl+Tab: opens the recently-used switcher, or moves its highlight while Ctrl is held. Run from the
+   * command palette, with no Ctrl to release, it switches at once.
+   */
+  function switchTab(step: 1 | -1) {
+    const order = tabs.recentOrder()
+    if (order.length < 2) return
+    if (!ctrlHeld && !ui.switcher) {
+      ui.page = null
+      return tabs.activate(tabs.tabs.indexOf(order[step === 1 ? 1 : order.length - 1]))
+    }
+    if (!ui.switcher) ui.switcher = { ids: order.map((t) => t.id), sel: step === 1 ? 1 : order.length - 1 }
+    else ui.switcher.sel = (ui.switcher.sel + step + ui.switcher.ids.length) % ui.switcher.ids.length
+  }
+
+  /** Opens the highlighted tab (or the clicked one) and closes the switcher. */
+  function commitSwitch(id?: number) {
+    const s = ui.switcher
+    if (!s) return
+    ui.switcher = null
+    const i = tabs.tabs.findIndex((t) => t.id === (id ?? s.ids[s.sel]))
+    if (i < 0) return
+    ui.page = null
+    tabs.activate(i)
+  }
+
+  /** Shows the explorer panel with the given view on the left. */
+  function showLeft(view: 'search' | 'tasks') {
+    if (!settings.value) return
+    if (!settings.value.explorer.showExplorer) {
+      settings.value.explorer.showExplorer = true
+      settings.changed()
+    }
+    ui.leftView = view
+  }
+
   const actions: Actions = {
     async openFile() {
       const sel = await open({ multiple: true, title: 'Open Markdown files', filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }] })
@@ -126,8 +171,8 @@
     },
     closeTab: () => (ui.page ? (ui.page = null) : closeTab(tabs.active)),
     reopenTab: () => tabs.reopen(),
-    nextTab: () => tabs.cycle(1),
-    prevTab: () => tabs.cycle(-1),
+    nextTab: () => switchTab(1),
+    prevTab: () => switchTab(-1),
     goToTab: (n) => tabs.activate(n),
     quickOpen: () => ui.openPalette(''),
     commandPalette: () => ui.openPalette('>'),
@@ -142,14 +187,8 @@
       settings.value.explorer.showOutline = !settings.value.explorer.showOutline
       settings.changed()
     },
-    searchFiles() {
-      if (!settings.value) return
-      if (!settings.value.explorer.showExplorer) {
-        settings.value.explorer.showExplorer = true
-        settings.changed()
-      }
-      ui.leftView = 'search'
-    },
+    searchFiles: () => showLeft('search'),
+    showTasks: () => showLeft('tasks'),
     find: () => tabs.current && !ui.page && (ui.findOpen = true),
     openInEditor() {
       const tab = tabs.current
@@ -213,11 +252,52 @@
     },
     print: () => tabs.current && printDocument(),
     checkUpdates: () => checkForUpdates(true, saveSessionNow),
+    toggleFitWidth() {
+      if (!settings.value) return
+      settings.value.reading.fitWidth = !settings.value.reading.fitWidth
+      settings.changed()
+      ui.say(settings.value.reading.fitWidth ? 'Text fits the window' : `Text column ${settings.value.reading.maxWidth} px`)
+    },
+    toggleSplit() {
+      if (tabs.split !== null) return tabs.closeSplit()
+      if (ui.page) ui.page = null
+      if (!tabs.openSplit()) ui.say('Open a second tab to use split view.')
+    },
+    toggleBookmark() {
+      const t = tabs.current
+      if (!t) return ui.say('Open a file to bookmark it.')
+      ui.say(tabs.toggleBookmark(t.path) ? 'Bookmarked. Ctrl+P, then * lists bookmarks.' : 'Bookmark removed')
+    },
+    showBookmarks: () => ui.openPalette('*'),
+    searchTextQuick: () => ui.openPalette('?'),
+    async exportPdf() {
+      const t = tabs.current
+      if (!t) return ui.say('Open a file to export it.')
+      // The PDF prints the window, so the document has to be on screen, not a settings page.
+      ui.page = null
+      ui.findOpen = false
+      await exportPdf(t.path, shownDocument())
+    },
+    present() {
+      if (ui.presenting) return void (ui.presenting = false)
+      ui.page = null
+      const root = shownDocument()
+      if (!root) return ui.say('Open a file to present it.')
+      presentSource = root
+      presentPath = tabs.current?.path ?? ''
+      ui.presenting = true
+    },
   }
   const commands = buildCommands(actions)
 
   function onKey(e: KeyboardEvent) {
-    if (ui.confirmBox) return
+    if (ui.confirmBox || ui.presenting) return
+    // Ctrl is still down while the switcher is open, so test the bare key, not "Ctrl+Escape".
+    if (ui.switcher && e.key === 'Escape') {
+      ui.switcher = null
+      e.preventDefault()
+      return
+    }
     const name = keyName(e)
     if (!name) return
     if (chord) {
@@ -252,11 +332,17 @@
     const cmd = commands.find((c) => c.keys === name)
     if (!cmd) return
     // The source editor handles its own save, find and Alt+arrow keys.
-    if (inEditor && ['save', 'find', 'back', 'forward'].includes(cmd.id)) return
+    // Ctrl+D and Ctrl+Shift+K are CodeMirror's "select next match" and "delete line" there.
+    if (inEditor && ['save', 'find', 'back', 'forward', 'toggleBookmark', 'showTasks'].includes(cmd.id)) return
     if (typing && !inEditor && !name.startsWith('Ctrl+') && !/^F\d+$/.test(name)) return
     if (ui.paletteOpen && cmd.id !== 'quickOpen' && cmd.id !== 'commandPalette') return
     e.preventDefault()
-    cmd.run()
+    ctrlHeld = e.ctrlKey
+    try {
+      cmd.run()
+    } finally {
+      ctrlHeld = false
+    }
   }
 
   function session(): Session {
@@ -267,6 +353,7 @@
       recentFiles: $state.snapshot(tabs.recentFiles),
       recentFolders: $state.snapshot(workspace.recentFolders),
       roots: $state.snapshot(workspace.roots),
+      bookmarks: $state.snapshot(tabs.bookmarks),
     }
   }
 
@@ -300,6 +387,7 @@
       const saved = await api.loadSession()
       tabs.closed = saved.closed
       tabs.recentFiles = saved.recentFiles
+      tabs.bookmarks = saved.bookmarks ?? []
       for (const r of saved.roots) workspace.addRoot(r)
       workspace.recentFolders = saved.recentFolders
       for (const t of saved.tabs) await tabs.open(t.path, { background: true, lazy: true, pinned: t.pinned, scrollLine: t.scrollLine })
@@ -384,7 +472,8 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<!-- Releasing Ctrl, or leaving the window, opens the tab highlighted in the Ctrl+Tab switcher. -->
+<svelte:window onkeydown={onKey} onkeyup={(e) => e.key === 'Control' && commitSwitch()} onblur={() => commitSwitch()} />
 
 <div class="app" style="position: relative">
   <TabBar onclosetab={closeTab} />
@@ -397,22 +486,36 @@
           <span class="panel-title tabbed" class:on={ui.leftView === 'explorer'} onclick={() => (ui.leftView = 'explorer')}>EXPLORER</span>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <span class="panel-title tabbed" class:on={ui.leftView === 'search'} onclick={() => (ui.leftView = 'search')} title="Search in files (Ctrl+Shift+F)">SEARCH</span>
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <span class="panel-title tabbed" class:on={ui.leftView === 'tasks'} onclick={() => (ui.leftView = 'tasks')} title="Open tasks in your folders (Ctrl+Shift+K)">TASKS</span>
         {/snippet}
         {#if ui.leftView === 'search'}
           <SearchPanel />
+        {:else if ui.leftView === 'tasks'}
+          <TasksPanel />
         {:else}
           <Explorer onopenfolder={actions.openFolder} />
         {/if}
       </SidePanel>
     {/if}
-    <div class="main">
+    <div class="main" class:has-split={tabs.splitTab && !ui.page}>
       {#each tabs.tabs as t, i (t.id)}
-        {#if tabs.isMounted(t.id) || i === tabs.active}
-          {#if t.editing}
-            <SplitEditor tab={t} visible={i === tabs.active && !ui.page} onview={(el) => (viewing = el)} />
-          {:else}
-            <DocumentView tab={t} visible={i === tabs.active && !ui.page} onview={(el) => (viewing = el)} />
-          {/if}
+        {#if tabs.isMounted(t.id) || i === tabs.active || t.id === tabs.split}
+          {@const shown = tabs.isVisible(t) && !ui.page}
+          <!-- Each tab sits in a pane; in split view the active tab takes the left half and tabs.split the right. -->
+          <div class="pane" class:right={t.id === tabs.split} style:display={shown ? '' : 'none'}>
+            {#if t.id === tabs.split}
+              <div class="pane-head">
+                <span title={t.path}>{tabs.title(t)}</span>
+                <button class="icon-btn" title="Close split view (Ctrl+\)" aria-label="Close split view" onclick={() => tabs.closeSplit()}>✕</button>
+              </div>
+            {/if}
+            {#if t.editing}
+              <SplitEditor tab={t} visible={shown} onview={(el) => (viewing = el)} />
+            {:else}
+              <DocumentView tab={t} visible={shown} onview={(el) => (viewing = el)} />
+            {/if}
+          </div>
         {/if}
       {/each}
       {#if ready && tabs.tabs.length === 0 && !ui.page}
@@ -440,5 +543,7 @@
   </div>
   <StatusBar />
   {#if ui.paletteOpen}<Palette {commands} />{/if}
+  {#if ui.switcher}<TabSwitcher onpick={commitSwitch} />{/if}
+  {#if ui.presenting && presentSource}<Presentation source={presentSource} sourcePath={presentPath} />{/if}
   {#if ui.confirmBox}<ConfirmDialog box={ui.confirmBox} />{/if}
 </div>

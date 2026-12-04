@@ -68,6 +68,7 @@
     if (!first && settings.value?.reading.followMode) scroller.scrollTop = scroller.scrollHeight
     else if (visible) scrollToLine(keep.line, keep.offset)
     else pendingLine = keep.line
+    if (visible) onScroll()
   })
 
   // Hidden tabs have no layout, so their scroll position is restored when they show.
@@ -102,7 +103,11 @@
   let raf = 0
   function onScroll() {
     cancelAnimationFrame(raf)
-    raf = requestAnimationFrame(() => (tab.scrollLine = anchor().line))
+    raf = requestAnimationFrame(() => {
+      tab.scrollLine = anchor().line
+      const room = scroller.scrollHeight - scroller.clientHeight
+      tab.progress = room > 0 ? Math.min(1, scroller.scrollTop / room) : 1
+    })
   }
 
   function resolveRelative(href: string) {
@@ -174,6 +179,7 @@
 </script>
 
 <div class="doc-scroll" class:hidden={!visible} bind:this={scroller} onscroll={onScroll} data-tab={tab.id}>
+  {#if tab.id > 0}<div class="read-progress" aria-hidden="true"><div style:width="{Math.round(tab.progress * 100)}%"></div></div>{/if}
   {#if tab.error}
     <div class="md"><h2>Could not open this file</h2><p>{tab.error}</p></div>
   {/if}

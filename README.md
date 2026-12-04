@@ -13,8 +13,11 @@ Readout is a Markdown viewer for Windows. It opens every file as a tab in one wi
 - Renders GitHub Flavored Markdown: tables, task lists, footnotes, alerts such as `> [!NOTE]`, front matter, syntax-highlighted code, KaTeX math, Mermaid and Graphviz diagrams, and local or remote images. Click an image or a diagram to zoom and pan.
 - Edits: click a task checkbox to tick it in the file, or press F2 for the Markdown source beside a live preview. Readout won't overwrite a file that changed on disk while you were editing, and keeps the file's line endings. Editing can be switched off in Settings.
 - F4 opens the current file at the current line in your editor. The command is a template, for example `cursor --goto "{file}:{line}"`. Backticked file paths in documents open the same way.
-- Quick open (Ctrl+P) with a preview: type a file name, `>` for commands, `@` for headings in this file, `#` for headings in every file. Ctrl+Shift+F searches the text of every file.
-- Export a document as one self-contained HTML file, or print it and save as PDF.
+- Quick open (Ctrl+P) with a preview and highlighted matches: type a file name, `>` for commands, `@` for headings in this file, `#` for headings in every file, `?` for text in every file, `%` for open tabs, `*` for bookmarks. Ctrl+Shift+F searches the text of every file.
+- Split view (Ctrl+\) puts two documents side by side. Ctrl+Tab switches tabs in the order you last used them. Tabs that share a file name show their folder.
+- A tasks panel lists every unticked `- [ ]` task across your folders; tick them from there.
+- Export a document as one self-contained HTML file or straight to PDF, save a diagram as SVG or PNG, copy a link to any heading, or present the document as slides split at each `---` (or at each top-level heading when there is none).
+- The text column can fill the window on a wide monitor (Ctrl+Alt+W), or use the Narrow, Medium or Wide preset.
 - Dark theme by default, a light theme, or follow Windows. Every element color is editable in Settings, Element colors. Animations turn off when Windows "Animation effects" is off.
 - Works offline. Update checks are off until you switch them on.
 
@@ -44,8 +47,10 @@ The screenshots use a sample project, a small notes API, with planning docs of t
 |---|---|
 | Ctrl+O | Open file |
 | Ctrl+K, then Ctrl+O | Open folder |
-| Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Tab switcher, most recently used first (release Ctrl to open) |
 | Ctrl+1 to Ctrl+9 | Go to a tab |
+| Ctrl+\ | Split view on or off |
+| Ctrl+D | Bookmark the current file |
 | Ctrl+W | Close tab (pinned tabs stay open) |
 | Ctrl+Shift+T | Reopen the last closed tab |
 | Alt+Left, Alt+Right | Back, forward |
@@ -53,6 +58,7 @@ The screenshots use a sample project, a small notes API, with planning docs of t
 | Ctrl+Shift+O | Go to a heading in this file |
 | Ctrl+F | Find in page |
 | Ctrl+Shift+F | Search in files |
+| Ctrl+Shift+K | Open tasks in your folders |
 | Ctrl+B, Ctrl+Alt+B | Show or hide the explorer, the outline |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Larger, smaller, reset text size (also Ctrl+mouse wheel) |
 | F2 | Edit the source in a split view |
@@ -61,7 +67,10 @@ The screenshots use a sample project, a small notes API, with planning docs of t
 | F5 | Reload the file |
 | Ctrl+Alt+F | Follow mode |
 | Ctrl+Shift+E | Export as HTML |
-| Ctrl+Alt+P | Print or save as PDF |
+| Ctrl+Alt+E | Export as PDF |
+| Ctrl+Alt+P | Print |
+| Ctrl+Alt+W | Fit text to the window on or off |
+| F11 | Present as slides (Esc leaves) |
 | Ctrl+, | Settings |
 
 Right-click a tab to pin it, middle-click to close it, and drag to reorder.

@@ -11,7 +11,8 @@
   type Props = { commands: Command[] }
   let { commands }: Props = $props()
 
-  type Item = { label: string; detail: string; keys?: string; path?: string; line?: number | null; run?: () => void }
+  /** `mark` is a [start, end) range of the label to highlight; without it the query letters are highlighted. */
+  type Item = { label: string; detail: string; keys?: string; path?: string; line?: number | null; run?: () => void; mark?: [number, number] }
 
   let query = $state(ui.paletteInitial)
   let items = $state<Item[]>([])
@@ -22,7 +23,43 @@
   const cache = new Map<string, RenderedDoc>()
   let seq = 0
 
-  const mode = $derived(query.startsWith('>') ? 'commands' : query.startsWith('@') ? 'here' : query.startsWith('#') ? 'headings' : 'files')
+  const prefixes: Record<string, string> = { '>': 'commands', '@': 'here', '#': 'headings', '?': 'text', '%': 'tabs', '*': 'bookmarks' }
+  const mode = $derived(prefixes[query[0]] ?? 'files')
+  const body = $derived(query.replace(/^[>@#?%*]\s*/, ''))
+  let textTimer: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * Splits a label into plain and highlighted runs: the query as one run when the label contains it,
+   * otherwise each query letter in order, the way the fuzzy match found them.
+   */
+  function segments(label: string, q: string, mark?: [number, number]): { text: string; hit: boolean }[] {
+    let ranges: [number, number][] = []
+    if (mark && mark[1] > mark[0]) ranges = [mark]
+    else if (q.trim()) {
+      const t = label.toLowerCase()
+      const needle = q.trim().toLowerCase()
+      const at = t.indexOf(needle)
+      if (at >= 0) ranges = [[at, at + needle.length]]
+      else {
+        let i = 0
+        for (const c of needle.replace(/\s+/g, '')) {
+          const j = t.indexOf(c, i)
+          if (j < 0) { ranges = []; break }
+          ranges.push([j, j + 1])
+          i = j + 1
+        }
+      }
+    }
+    const out: { text: string; hit: boolean }[] = []
+    let pos = 0
+    for (const [s, e] of ranges) {
+      if (s > pos) out.push({ text: label.slice(pos, s), hit: false })
+      out.push({ text: label.slice(s, e), hit: true })
+      pos = e
+    }
+    if (pos < label.length) out.push({ text: label.slice(pos), hit: false })
+    return out
+  }
 
   /** Subsequence match for the small in-page lists; Rust ranks files and headings. */
   function fuzzy(text: string, q: string) {
@@ -37,10 +74,23 @@
   }
 
   $effect(() => {
-    const q = query
     const my = ++seq
-    const body = q.replace(/^[>@#]\s*/, '')
-    if (mode === 'commands') {
+    const body = query.replace(/^[>@#?%*]\s*/, '')
+    clearTimeout(textTimer)
+    if (mode === 'text') {
+      // search_text reads every file, so it waits for a pause in typing and at least two characters.
+      if (body.trim().length < 2) items = []
+      else textTimer = setTimeout(() => {
+        api.searchText(body, workspace.roots, false).then((hits) => {
+          if (my !== seq) return
+          items = hits.slice(0, 200).map((h) => ({ label: h.text.trim() ? h.text : '(blank line)', detail: `${h.rel}:${h.line}`, path: h.path, line: h.line, mark: h.end > h.start ? [h.start, h.end] : undefined }))
+        })
+      }, 250)
+    } else if (mode === 'tabs') {
+      items = tabs.tabs.filter((t) => fuzzy(t.path, body)).map((t) => ({ label: baseName(t.path), detail: t.path, path: t.path }))
+    } else if (mode === 'bookmarks') {
+      items = tabs.bookmarks.filter((b) => fuzzy(b, body)).map((b) => ({ label: baseName(b), detail: b, path: b }))
+    } else if (mode === 'commands') {
       items = commands.filter((c) => fuzzy(c.label, body)).map((c) => ({ label: c.label, detail: '', keys: c.keys, run: c.run }))
     } else if (mode === 'here') {
       const t = tabs.current
@@ -109,17 +159,17 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="overlay" onclick={() => (ui.paletteOpen = false)} transition:fade={{ duration: motion.fast() }}>
   <div class="palette" onclick={(e) => e.stopPropagation()} transition:scale={{ start: 0.97, duration: motion.dur(), easing: motion.ease }}>
-    <input bind:this={input} bind:value={query} onkeydown={onKey} placeholder="Search files, or type > commands, @ headings here, # headings everywhere" spellcheck="false" />
+    <input bind:this={input} bind:value={query} onkeydown={onKey} placeholder="Search files, or type > commands, @ headings here, # all headings, ? text, % open tabs, * bookmarks" spellcheck="false" />
     <div class="split">
       <div class="results">
         {#each items as it, i (i)}
-          <div class="hit" class:sel={i === sel} onmouseenter={() => (sel = i)} onclick={() => choose(it)}>
-            <span>{it.label}</span>
+          <div class="hit" class:sel={i === sel} class:text-hit={mode === 'text'} onmouseenter={() => (sel = i)} onclick={() => choose(it)}>
+            <span class="label">{#each segments(it.label, body, it.mark) as seg, k (k)}{#if seg.hit}<mark>{seg.text}</mark>{:else}{seg.text}{/if}{/each}</span>
             <span class="detail">{it.detail}</span>
             {#if it.keys}<kbd>{it.keys}</kbd>{/if}
           </div>
         {:else}
-          <div class="hint">No matches</div>
+          <div class="hint">{mode === 'text' && body.trim().length < 2 ? 'Type at least two characters to search the text of every file' : mode === 'bookmarks' && !tabs.bookmarks.length ? 'No bookmarks yet. Ctrl+D bookmarks the current file.' : 'No matches'}</div>
         {/each}
       </div>
       <div class="preview">

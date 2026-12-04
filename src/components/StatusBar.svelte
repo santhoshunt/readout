@@ -36,7 +36,9 @@
   {:else if doc}
     <span>{doc.lossy ? 'Some characters could not be read' : 'UTF-8'}</span>
     <span>{doc.wordCount.toLocaleString()} words</span>
-    <span>{Math.max(1, Math.round(doc.wordCount / 230))} min read</span>
+    {@const minutes = Math.max(1, Math.round(doc.wordCount / 230))}
+    {@const left = Math.round(minutes * (1 - (tab?.progress ?? 0)))}
+    <span title="Reading progress">{Math.round((tab?.progress ?? 0) * 100)}% · {left > 0 ? `${left} min left` : `${minutes} min read, done`}</span>
     {#if doc.plainTextFallback}<span class="msg">Large file shown as plain text</span>{/if}
     {#if tab && tab.changedCount}
       <span class="msg">{tab.changedCount} {tab.changedCount === 1 ? 'section' : 'sections'} changed</span>

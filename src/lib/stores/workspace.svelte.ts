@@ -16,6 +16,34 @@ class WorkspaceStore {
     this.recentFolders = [path, ...this.recentFolders.filter((f) => pathKey(f) !== pathKey(path))].slice(0, 10)
   }
 
+  /**
+   * Shows a file in the explorer tree: expands every folder between its explorer root and the file,
+   * adding the file's folder as a root when no root contains it, then scrolls the row into view.
+   */
+  reveal(path: string) {
+    let root = this.roots.find((r) => isUnder(path, r)) ?? (settings.value?.watch.folders ?? []).find((f) => isUnder(path, f))
+    if (!root) {
+      root = dirName(path)
+      this.addRoot(root)
+    }
+    const base = root.replace(/[\\/]+$/, '')
+    this.expanded[pathKey(base)] = true
+    let dir = base
+    for (const seg of dirName(path).slice(base.length).split(/[\\/]/).filter(Boolean)) {
+      dir = `${dir}\\${seg}`
+      this.expanded[pathKey(dir)] = true
+    }
+    // Each folder level lists its files only after its parent has, so wait until the row exists (up to 3 s).
+    const k = pathKey(path)
+    let tries = 0
+    const find = () => {
+      const row = [...document.querySelectorAll<HTMLElement>('.panel .row[title]')].find((r) => pathKey(r.title) === k)
+      if (row) row.scrollIntoView({ block: 'center' })
+      else if (++tries < 15) setTimeout(find, 200)
+    }
+    setTimeout(find, 100)
+  }
+
   removeRoot(path: string) {
     this.roots = this.roots.filter((r) => pathKey(r) !== pathKey(path))
   }
@@ -40,7 +68,11 @@ class WorkspaceStore {
     else this.unseen[k] = status
   }
 
+  /** Bumped on every file event, so views that summarise many files (the tasks panel) can refresh. */
+  changeSeq = $state(0)
+
   onFileChanged(path: string, kind: 'created' | 'modified' | 'removed') {
+    this.changeSeq++
     const k = pathKey(path)
     if (kind !== 'modified') {
       const parent = pathKey(dirName(path))

@@ -13,6 +13,8 @@ pub struct Session {
     pub recent_files: Vec<RecentFile>,
     pub recent_folders: Vec<String>,
     pub roots: Vec<String>,
+    /// Bookmarked file paths, newest first.
+    pub bookmarks: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

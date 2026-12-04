@@ -308,12 +308,83 @@ button.primary:hover { filter: brightness(1.1); }
 .start .recent .where { color: var(--el-mutedText); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop-hint { position: absolute; inset: 0; z-index: 40; border: 3px dashed var(--el-accent); display: flex; align-items: center; justify-content: center; font-size: 18px; background: color-mix(in srgb, var(--el-pageBg) 80%, transparent); }
 
+/* Panes: one per mounted tab. In split view the active tab takes the left half and the split tab the right. */
+.pane { position: absolute; inset: 0; }
+.main.has-split .pane { right: 50%; }
+.main.has-split .pane.right { left: 50%; right: 0; border-left: 1px solid var(--el-chromeBorder); }
+.pane-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 12px; font-size: 12px;
+  background: var(--el-chromePanel); border-bottom: 1px solid var(--el-chromeBorder); color: var(--el-chromeMuted); }
+.pane-head span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane.right > .doc-scroll, .pane.right > .splitview { top: 28px; }
+/* Find searches the left document, so in split view it sits over the left half. */
+.main.has-split .findbar { right: calc(50% + 24px); }
+.tab.split-right { color: var(--el-chromeText); box-shadow: inset 0 -2px 0 var(--el-tabActiveBorder); }
+.tab .hint { font-size: 11px; color: var(--el-chromeMuted); overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+
+/* Ctrl+Tab switcher */
+.switcher { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, 90%); max-height: 70%; overflow: auto;
+  padding: 6px 0; background: var(--el-chromePanel); border: 1px solid var(--el-chromeBorder); border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
+.switcher .row { flex-direction: column; align-items: flex-start; gap: 0; padding: 5px 14px; }
+.switcher .row .muted { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.switcher .hint { font-size: 11px; color: var(--el-chromeMuted); padding: 6px 14px 2px; }
+
+/* Quick open matches */
+.palette .hit mark { background: none; color: var(--el-accent); font-weight: 600; }
+.palette .hit .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: 70%; }
+.palette .hit.text-hit .label { font-family: var(--mono); font-size: 12px; max-width: 62%; }
+
+/* Settings groups and width control */
+.page h3.setting-group { margin: 24px 0 2px; text-transform: none; letter-spacing: 0; }
+.page h3.setting-group:first-of-type { margin-top: 4px; }
+.width-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.width-control.off input[type='range'] { opacity: 0.45; }
+.width-control input[type='range'] { width: 180px; padding: 0; accent-color: var(--el-accent); }
+.seg { display: inline-flex; border: 1px solid var(--el-chromeBorder); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--el-chromeBorder); background: var(--el-chromeBg); padding: 4px 12px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: color-mix(in srgb, var(--el-accent) 30%, var(--el-chromeBg)); color: var(--el-chromeText); }
+
+/* Tasks panel */
+.tasks { display: flex; flex-direction: column; padding-bottom: 8px; }
+.tasks-bar { display: flex; gap: 4px; align-items: center; padding: 4px 8px 6px; }
+.tasks-bar input { flex: 1; min-width: 0; padding: 3px 6px; }
+.tasks-count { font-size: 11px; cursor: default; }
+.tasks > .row.muted { white-space: normal; cursor: default; }
+.task-file { display: flex; align-items: center; gap: 6px; padding: 8px 10px 2px; font-size: 11px; color: var(--el-chromeMuted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-file .badge { margin-left: auto; }
+.task-row { display: flex; align-items: flex-start; gap: 6px; padding: 2px 10px 2px 14px; }
+.task-row:hover { background: color-mix(in srgb, var(--el-accent) 12%, transparent); }
+.task-row input { margin: 2px 0 0; flex: none; }
+.task-row .label { cursor: pointer; white-space: normal; line-height: 1.35; }
+
+/* Reading progress: a thin bar pinned to the top of the document while it scrolls. */
+.read-progress { position: sticky; top: 0; height: 0; z-index: 3; }
+.read-progress > div { height: 2px; background: var(--el-accent); opacity: 0.8; transition: width var(--dur-fast) linear; }
+
+/* Heading links: a "#" that shows on hover and copies a Markdown link to the heading. */
+.md :is(h1, h2, h3, h4, h5, h6) { position: relative; }
+.md .heading-link { margin-left: 8px; padding: 0 5px; font-size: 0.7em; vertical-align: middle; border: 0; background: none;
+  color: var(--el-mutedText); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.md :is(h1, h2, h3, h4, h5, h6):hover .heading-link, .md .heading-link:focus-visible { opacity: 1; }
+.md .heading-link:hover { color: var(--el-link); }
+
+/* Presentation mode */
+.presentation { position: fixed; inset: 0; z-index: 80; background: var(--el-pageBg); display: flex; flex-direction: column; cursor: default; }
+.presentation .slide { flex: 1; overflow: auto; max-width: min(1400px, 92vw); width: 100%; margin: 0 auto; padding: 6vh 4vw;
+  font-size: calc(var(--doc-size) * 1.6); display: flex; flex-direction: column; justify-content: center; }
+.presentation .slide:empty { display: none; }
+.presentation .slide > * { flex: none; }
+.presentation .slide img, .presentation .slide .diagram-out svg { max-height: 60vh; width: auto; }
+.slide-bar { display: flex; gap: 16px; padding: 6px 16px; font-size: 12px; color: var(--el-chromeMuted); background: var(--el-chromeBg); }
+
 /* Print and "Save as PDF": only the document, at full width, no app chrome. */
 @media print {
   html, body, #app { height: auto; overflow: visible; }
   .app, .body { display: block; }
   .tabbar, .panel, .statusbar, .toasts, .findbar, .overlay, .viewer, .split-src, .split-bar, .drop-hint { display: none !important; }
-  .main, .splitview, .split-preview { position: static; display: block; }
+  .main, .pane, .splitview, .split-preview { position: static; display: block; }
+  .pane.right, .pane-head, .read-progress, .switcher, .presentation, .heading-link, .md .copy { display: none !important; }
   .doc-scroll { position: static; overflow: visible; }
   .doc-scroll.hidden { display: none; }
   .md { max-width: none; padding: 0; }

@@ -13,8 +13,12 @@ class UiStore {
   paletteOpen = $state(false)
   paletteInitial = $state('')
   findOpen = $state(false)
-  /** What the left panel shows: the file tree or the full-text search. */
-  leftView = $state<'explorer' | 'search'>('explorer')
+  /** What the left panel shows: the file tree, the full-text search, or the open tasks. */
+  leftView = $state<'explorer' | 'search' | 'tasks'>('explorer')
+  /** The Ctrl+Tab switcher: tab ids in most-recently-used order and the highlighted row. */
+  switcher = $state<{ ids: number[]; sel: number } | null>(null)
+  /** Presentation mode is showing the current document as slides. */
+  presenting = $state(false)
   message = $state('')
   toasts = $state<Toast[]>([])
   confirmBox = $state<Confirm | null>(null)

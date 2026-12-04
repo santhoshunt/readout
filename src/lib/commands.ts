@@ -34,6 +34,14 @@ export type Actions = {
   exportHtml(): void
   print(): void
   checkUpdates(): void
+  toggleFitWidth(): void
+  toggleSplit(): void
+  toggleBookmark(): void
+  showBookmarks(): void
+  searchTextQuick(): void
+  showTasks(): void
+  exportPdf(): void
+  present(): void
 }
 
 export function buildCommands(a: Actions): Command[] {
@@ -43,9 +51,14 @@ export function buildCommands(a: Actions): Command[] {
     { id: 'watchFolder', label: 'Watch a folder', keys: '', run: a.watchFolder },
     { id: 'closeTab', label: 'Close tab', keys: 'Ctrl+W', run: a.closeTab },
     { id: 'reopenTab', label: 'Reopen closed tab', keys: 'Ctrl+Shift+T', run: a.reopenTab },
-    { id: 'nextTab', label: 'Next tab', keys: 'Ctrl+Tab', run: a.nextTab },
-    { id: 'prevTab', label: 'Previous tab', keys: 'Ctrl+Shift+Tab', run: a.prevTab },
+    { id: 'nextTab', label: 'Switch to the last used tab', keys: 'Ctrl+Tab', run: a.nextTab },
+    { id: 'prevTab', label: 'Switch tabs, oldest first', keys: 'Ctrl+Shift+Tab', run: a.prevTab },
+    { id: 'toggleSplit', label: 'Split view on or off', keys: 'Ctrl+\\', run: a.toggleSplit },
     { id: 'quickOpen', label: 'Quick open', keys: 'Ctrl+P', run: a.quickOpen },
+    { id: 'searchTextQuick', label: 'Search text in quick open', keys: '', run: a.searchTextQuick },
+    { id: 'toggleBookmark', label: 'Bookmark or unbookmark this file', keys: 'Ctrl+D', run: a.toggleBookmark },
+    { id: 'showBookmarks', label: 'Show bookmarks', keys: '', run: a.showBookmarks },
+    { id: 'showTasks', label: 'Show open tasks', keys: 'Ctrl+Shift+K', run: a.showTasks },
     { id: 'commandPalette', label: 'Show all commands', keys: 'Ctrl+Shift+P', run: a.commandPalette },
     { id: 'headingsHere', label: 'Go to heading in this file', keys: 'Ctrl+Shift+O', run: a.headingsHere },
     { id: 'toggleExplorer', label: 'Show or hide explorer', keys: 'Ctrl+B', run: a.toggleExplorer },
@@ -62,7 +75,10 @@ export function buildCommands(a: Actions): Command[] {
     { id: 'save', label: 'Save', keys: 'Ctrl+S', run: a.save },
     { id: 'viewChanges', label: 'View changes since last read', keys: '', run: a.viewChanges },
     { id: 'exportHtml', label: 'Export as HTML', keys: 'Ctrl+Shift+E', run: a.exportHtml },
-    { id: 'print', label: 'Print or save as PDF', keys: 'Ctrl+Alt+P', run: a.print },
+    { id: 'exportPdf', label: 'Export as PDF', keys: 'Ctrl+Alt+E', run: a.exportPdf },
+    { id: 'print', label: 'Print', keys: 'Ctrl+Alt+P', run: a.print },
+    { id: 'present', label: 'Present as slides', keys: 'F11', run: a.present },
+    { id: 'toggleFitWidth', label: 'Fit text to the window on or off', keys: 'Ctrl+Alt+W', run: a.toggleFitWidth },
     { id: 'settings', label: 'Settings', keys: 'Ctrl+,', run: a.settings },
     { id: 'appearance', label: 'Element colors', keys: '', run: a.appearance },
     { id: 'toggleFollow', label: 'Toggle follow mode', keys: 'Ctrl+Alt+F', run: a.toggleFollow },

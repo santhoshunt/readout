@@ -50,10 +50,12 @@
   <div class="tabs" bind:this={strip} onwheel={onWheel}>
     {#each tabs.tabs as t, i (t.id)}
       {@const unseen = workspace.unseen[pathKey(t.path)]}
+      {@const hint = tabs.hint(t)}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         class="tab"
         class:active={i === tabs.active && !ui.page}
+        class:split-right={t.id === tabs.split && !ui.page}
         class:deleted={t.deleted}
         title={t.path}
         draggable="true"
@@ -70,6 +72,7 @@
       >
         {#if unseen}<span class="dot" class:changed={unseen === 'changed'}></span>{/if}
         <span class="name">{tabs.title(t)}</span>
+        {#if hint}<span class="hint" title={t.path}>{hint}</span>{/if}
         {#if t.dirty}
           <span class="dirty" title="Unsaved changes (Ctrl+S saves)">●</span>
         {:else if t.pinned}
@@ -95,6 +98,9 @@
     </button>
     <button class="icon-btn" class:on={listOpen} aria-label="Open tabs" title="Open tabs" onclick={() => (listOpen = !listOpen)}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <button class="icon-btn" class:on={ui.page === 'settings'} aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (ui.page = ui.page === 'settings' ? null : 'settings')}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor">{#each [0, 45, 90, 135, 180, 225, 270, 315] as a}<rect x="6.6" y="1" width="2.8" height="3.2" rx="0.6" transform="rotate({a} 8 8)" />{/each}</g><circle cx="8" cy="8" r="4.3" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="8" cy="8" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
     </button>
   </div>
   {#if listOpen}<TabList onclose={() => (listOpen = false)} />{/if}

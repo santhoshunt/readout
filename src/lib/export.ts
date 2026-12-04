@@ -62,7 +62,7 @@ export async function exportHtml(root: HTMLElement, sourcePath: string) {
   ui.say('Exporting…')
   try {
     const clone = root.cloneNode(true) as HTMLElement
-    clone.querySelectorAll('.copy, pre.diagram[style*="none"]').forEach((n) => n.remove())
+    clone.querySelectorAll('.copy, .heading-link, pre.diagram[style*="none"]').forEach((n) => n.remove())
     for (const img of Array.from(clone.querySelectorAll('img'))) {
       const data = await inline(img.src)
       if (data) img.src = data
@@ -89,6 +89,94 @@ export async function exportHtml(root: HTMLElement, sourcePath: string) {
     ui.say(`Exported to ${dest}`)
   } catch (e) {
     ui.say(`Export failed: ${errorText(e)}`)
+  }
+}
+
+/**
+ * Saves the document as a PDF file without the print dialog. WebView2 prints with the same print
+ * stylesheet as window.print(), so only the document shows, in the light theme.
+ */
+/**
+ * Resolves once every diagram in `root` is drawn (its source hidden) or has given up with an error or
+ * note, or after `ms`. Diagrams redraw one at a time when the theme changes.
+ */
+async function diagramsSettled(root: HTMLElement, ms = 15000) {
+  const until = Date.now() + ms
+  const pending = () =>
+    [...root.querySelectorAll<HTMLElement>('pre.diagram')].some((p) => {
+      if (p.style.display === 'none') return false
+      const next = p.nextElementSibling
+      return !(next?.classList.contains('diagram-error') || next?.classList.contains('diagram-note'))
+    })
+  await new Promise((r) => setTimeout(r, 150))
+  while (pending() && Date.now() < until) await new Promise((r) => setTimeout(r, 100))
+}
+
+export async function exportPdf(sourcePath: string, root: HTMLElement | null) {
+  const dest = await save({
+    title: 'Export as PDF',
+    defaultPath: sourcePath.replace(/\.(md|markdown)$/i, '') + '.pdf',
+    filters: [{ name: 'PDF document', extensions: ['pdf'] }],
+  })
+  if (!dest) return
+  ui.say('Saving PDF…')
+  const s = settings.value
+  // applyTheme sends the theme event, so diagrams redraw in the light colors; wait for them before printing.
+  if (s) applyTheme('light', s.colors)
+  if (root) await diagramsSettled(root)
+  try {
+    await api.printPdf(dest)
+    ui.say(`Saved ${dest}`)
+  } catch (e) {
+    ui.say(`PDF export failed: ${errorText(e)}. Ctrl+Alt+P prints instead.`)
+  } finally {
+    settings.apply()
+  }
+}
+
+/** Saves a rendered diagram as an SVG file, or as a PNG drawn from that SVG at twice its size. */
+export async function exportDiagram(svg: SVGSVGElement, sourcePath: string, format: 'svg' | 'png') {
+  const base = sourcePath.replace(/\.(md|markdown)$/i, '') + '-diagram'
+  const dest = await save({
+    title: `Save diagram as ${format.toUpperCase()}`,
+    defaultPath: `${base}.${format}`,
+    filters: [{ name: format === 'svg' ? 'SVG image' : 'PNG image', extensions: [format] }],
+  })
+  if (!dest) return
+  const clone = svg.cloneNode(true) as SVGSVGElement
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  // A diagram that isn't laid out (in a hidden tab) has no on-screen size; its viewBox still has one.
+  const rect = svg.getBoundingClientRect()
+  const vb = svg.viewBox.baseVal
+  const box = rect.width > 0 ? rect : { width: vb?.width || 800, height: vb?.height || 600 }
+  // Mermaid writes width="100%"; a saved file needs real pixel sizes.
+  clone.setAttribute('width', String(Math.round(box.width)))
+  clone.setAttribute('height', String(Math.round(box.height)))
+  clone.style.removeProperty('max-width')
+  const bg = getComputedStyle(svg.closest('.diagram-out') ?? svg).backgroundColor
+  const text = new XMLSerializer().serializeToString(clone)
+  try {
+    if (format === 'svg') {
+      await api.writeExport(dest, text)
+    } else {
+      const img = new Image()
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text)
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(box.width * 2)
+      canvas.height = Math.round(box.height * 2)
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      // Mermaid labels use HTML inside the SVG, which the browser refuses to read back from a canvas.
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
+      if (!blob) throw new Error('the browser could not encode the image')
+      await api.writeExportBytes(dest, [...new Uint8Array(await blob.arrayBuffer())])
+    }
+    ui.say(`Saved ${dest}`)
+  } catch (e) {
+    ui.say(format === 'png' ? `This diagram can't be saved as PNG (${errorText(e)}). Save it as SVG instead.` : `Couldn't save the diagram: ${errorText(e)}`)
   }
 }
 

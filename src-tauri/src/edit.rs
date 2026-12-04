@@ -141,7 +141,7 @@ pub fn save_file(
 
 /// Byte index of the space or x inside "[ ]" when `line` is a task list item, including tasks
 /// inside block quotes and alerts ("> - [ ] ..."). None for anything else.
-fn task_box(line: &str) -> Option<usize> {
+pub(crate) fn task_box(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut i = 0;
     loop {
@@ -205,14 +205,27 @@ pub fn toggle_task(
     write_atomic(&app, &p, &lines.concat())
 }
 
-/// Writes an exported page. Only .html targets, which come from the save dialog.
+/// Writes an exported page or diagram. Only .html and .svg targets, which come from the save dialog.
 #[tauri::command]
 pub fn write_export(dest: String, content: String) -> AppResult<()> {
-    if !dest.to_lowercase().ends_with(".html") {
+    let lower = dest.to_lowercase();
+    if !lower.ends_with(".html") && !lower.ends_with(".svg") {
         return Err(AppError::ReadOnly(
-            "Exports are saved as .html files.".into(),
+            "Exports are saved as .html or .svg files.".into(),
         ));
     }
     std::fs::write(&dest, content)?;
+    Ok(())
+}
+
+/// Writes an exported diagram image. Only .png targets, which come from the save dialog.
+#[tauri::command]
+pub fn write_export_bytes(dest: String, bytes: Vec<u8>) -> AppResult<()> {
+    if !dest.to_lowercase().ends_with(".png") {
+        return Err(AppError::ReadOnly(
+            "Images are saved as .png files.".into(),
+        ));
+    }
+    std::fs::write(&dest, bytes)?;
     Ok(())
 }

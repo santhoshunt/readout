@@ -47,6 +47,35 @@ function addCopyButtons(root: HTMLElement) {
   }
 }
 
+/**
+ * A "#" button on each heading copies a Markdown link to it, such as [Risks](plan.md#risks).
+ * Readout follows such links to the heading; so do GitHub and most editors.
+ */
+function addHeadingLinks(root: HTMLElement, doc: RenderedDoc) {
+  const file = doc.path.split(/[\\/]/).pop() ?? ''
+  for (const h of root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')) {
+    const id = h.id || h.querySelector('[id]')?.id
+    if (!id) continue
+    const btn = document.createElement('button')
+    btn.className = 'heading-link'
+    btn.textContent = '#'
+    btn.title = 'Copy a link to this heading'
+    btn.setAttribute('aria-label', 'Copy a link to this heading')
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation()
+      e.preventDefault()
+      // Read the heading without this button, whose label is "#" or, just after a copy, a check mark.
+      const bare = h.cloneNode(true) as HTMLElement
+      bare.querySelectorAll('.heading-link').forEach((n) => n.remove())
+      const text = (bare.textContent ?? '').trim().replace(/[[\]]/g, '\\$&')
+      await navigator.clipboard.writeText(`[${text}](${encodeURI(file)}#${id})`)
+      btn.textContent = '✓'
+      setTimeout(() => (btn.textContent = '#'), 1500)
+    })
+    h.appendChild(btn)
+  }
+}
+
 function markChanged(root: HTMLElement, doc: RenderedDoc) {
   if (!doc.changedRanges.length) return 0
   let count = 0
@@ -204,6 +233,7 @@ function enableTasks(root: HTMLElement, editable: boolean) {
 export function enhance(root: HTMLElement, scroller: HTMLElement, doc: RenderedDoc, isStale: () => boolean, editable = false): number {
   enableTasks(root, editable)
   addCopyButtons(root)
+  addHeadingLinks(root, doc)
   linkPaths(root, doc)
   guardImages(root)
   renderMath(root)

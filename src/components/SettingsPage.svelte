@@ -5,7 +5,7 @@
   import { api, type EditorPreset } from '../lib/ipc'
   import type { Command } from '../lib/commands'
   import { motion } from '../lib/motion'
-  import { matches, schema, sections } from '../lib/settings/schema'
+  import { grouped, matches, schema, sections, widthPresets } from '../lib/settings/schema'
   import { settings } from '../lib/stores/settings.svelte'
   import { ui } from '../lib/stores/ui.svelte'
 
@@ -22,7 +22,7 @@
   let presets = $state<EditorPreset[]>([])
   const s = $derived(settings.value!)
   const hits = $derived(query.trim() ? schema.filter((d) => matches(d, query)) : [])
-  const visible = $derived(schema.filter((d) => d.section === section))
+  const groups = $derived(grouped(section))
 
   api.detectEditors().then((p) => (presets = p))
 
@@ -68,7 +68,7 @@
       {#each hits as d (d.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="row" onclick={() => go(d.id, d.section)}>
-          <span class="label">{d.label}</span><span class="muted">{d.section}</span>
+          <span class="label">{d.label}</span><span class="muted">{d.section}, {d.group}</span>
         </div>
       {:else}
         <div class="row muted">No settings match</div>
@@ -87,7 +87,9 @@
         <div class="setting"><div class="what">{c.label}</div><kbd>{c.keys}</kbd></div>
       {/each}
     {/if}
-    {#each visible as d (d.id)}
+    {#each groups as g (g.group)}
+      <h3 class="setting-group">{g.group}</h3>
+    {#each g.defs as d (d.id)}
       <div class="setting" class:flash={flash === d.id} id="setting-{d.id}">
         <div class="what">
           <div>{d.label}</div>
@@ -136,12 +138,26 @@
           <input type="text" bind:value={s.reading.fontFamily} oninput={save} />
         {:else if d.id === 'fontSize'}
           <input type="number" min="10" max="28" bind:value={s.reading.fontSize} oninput={save} style="width: 80px" />
+        {:else if d.id === 'fitWidth'}
+          <input type="checkbox" bind:checked={s.reading.fitWidth} onchange={save} />
         {:else if d.id === 'maxWidth'}
-          <input type="number" min="500" max="2400" step="20" bind:value={s.reading.maxWidth} oninput={save} style="width: 90px" />
+          <div class="width-control" class:off={s.reading.fitWidth}>
+            <div class="seg">
+              {#each widthPresets as p (p.label)}
+                <button class:on={!s.reading.fitWidth && s.reading.maxWidth === p.width}
+                  onclick={() => { s.reading.maxWidth = p.width; s.reading.fitWidth = false; save() }}>{p.label}</button>
+              {/each}
+              <button class:on={s.reading.fitWidth} onclick={() => { s.reading.fitWidth = true; save() }}>Full</button>
+            </div>
+            <input type="range" min="500" max="2400" step="20" bind:value={s.reading.maxWidth}
+              oninput={() => { s.reading.fitWidth = false; save() }} aria-label="Column width in pixels" />
+            <span class="muted">{s.reading.fitWidth ? 'Window width' : `${s.reading.maxWidth} px`}</span>
+          </div>
         {:else if d.id === 'followMode'}
           <input type="checkbox" bind:checked={s.reading.followMode} onchange={save} />
         {/if}
       </div>
+    {/each}
     {/each}
   </div>
 </div>

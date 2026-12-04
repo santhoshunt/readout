@@ -85,6 +85,8 @@ pub struct ReadingSettings {
     pub font_family: String,
     pub font_size: u32,
     pub max_width: u32,
+    /// The text column uses the full window width instead of max_width.
+    pub fit_width: bool,
     pub follow_mode: bool,
 }
 
@@ -133,6 +135,7 @@ impl Default for ReadingSettings {
             font_family: "Segoe UI".into(),
             font_size: 15,
             max_width: 860,
+            fit_width: false,
             follow_mode: false,
         }
     }

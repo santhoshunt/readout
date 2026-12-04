@@ -1,6 +1,7 @@
 mod edit;
 mod editor;
 mod error;
+mod export;
 mod protocol;
 mod render;
 mod search;
@@ -89,7 +90,10 @@ pub fn run() {
             edit::save_file,
             edit::toggle_task,
             edit::write_export,
+            edit::write_export_bytes,
+            export::print_pdf,
             search::search_text,
+            search::list_tasks,
             seen::diff_file,
         ])
         .run(tauri::generate_context!())

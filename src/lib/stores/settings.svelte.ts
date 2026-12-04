@@ -20,7 +20,7 @@ class SettingsStore {
     const root = document.documentElement.style
     root.setProperty('--doc-font', `'${s.reading.fontFamily}', 'Segoe UI', system-ui, sans-serif`)
     root.setProperty('--doc-size', `${s.reading.fontSize}px`)
-    root.setProperty('--doc-width', `${s.reading.maxWidth}px`)
+    root.setProperty('--doc-width', s.reading.fitWidth ? 'none' : `${s.reading.maxWidth}px`)
   }
 
   /** Applies at once and writes to disk 300 ms after the last change. */

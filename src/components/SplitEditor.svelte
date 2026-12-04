@@ -29,7 +29,7 @@
   // the tab's path can't change while it is being edited, because links open in new tabs then.
   const preview = $state<Tab>(untrack(() => ({
     id: -tab.id, path: tab.path, pinned: false, scrollLine: 0, doc: null, error: '', deleted: false, renderId: 0,
-    changedCount: 0, jump: null, history: [], historyIndex: 0, editing: false, dirty: false,
+    changedCount: 0, jump: null, history: [], historyIndex: 0, editing: false, dirty: false, progress: 0,
   })))
 
   /** Marks editor updates that came from disk, so they don't count as the user's edits. */

@@ -30,7 +30,7 @@ export type Settings = {
   colors: Record<string, Record<string, string>>
   editor: { preset: string; command: string }
   watch: { folders: string[]; extensions: string[]; excludeFolders: string[] }
-  reading: { fontFamily: string; fontSize: number; maxWidth: number; followMode: boolean }
+  reading: { fontFamily: string; fontSize: number; maxWidth: number; fitWidth: boolean; followMode: boolean }
   explorer: { showExplorer: boolean; showOutline: boolean }
   layout: { explorerWidth: number; outlineWidth: number }
   updates: { autoCheck: boolean; lastCheckMs: number; skippedVersion: string }
@@ -50,6 +50,7 @@ export type Session = {
   recentFiles: { path: string; openedAt: string }[]
   recentFolders: string[]
   roots: string[]
+  bookmarks: string[]
 }
 
 export type AppError = { kind: 'NotFound' | 'Io' | 'Settings' | 'Editor' | 'Conflict' | 'ReadOnly'; message: string }
@@ -80,7 +81,12 @@ export const api = {
     invoke<TextHit[]>('search_text', { query, roots, caseSensitive }),
   diffFile: (path: string) => invoke<DiffRow[]>('diff_file', { path }),
   writeExport: (dest: string, content: string) => invoke<void>('write_export', { dest, content }),
+  writeExportBytes: (dest: string, bytes: number[]) => invoke<void>('write_export_bytes', { dest, bytes }),
+  printPdf: (dest: string) => invoke<void>('print_pdf', { dest }),
+  listTasks: (roots: string[]) => invoke<TaskHit[]>('list_tasks', { roots }),
 }
+
+export type TaskHit = { path: string; rel: string; line: number; text: string; mtimeMs: number }
 
 export const onFilesOpened = (cb: (paths: string[]) => void) =>
   listen<{ paths: string[] }>('files-opened', (e) => cb(e.payload.paths))

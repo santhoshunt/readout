@@ -1,6 +1,6 @@
 [package]
 name = "readout"
-version = "0.2.0"
+version = "0.3.0"
 description = "A Markdown viewer for Windows that opens files in tabs and watches AI agent output folders"
 authors = ["Santhosh K"]
 license = "MIT"
@@ -38,6 +38,11 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 percent-encoding = "2.3"
 thiserror = "2"
+
+# Direct PDF export calls WebView2's PrintToPdf. Pinned to the versions wry already uses, so no second copy is built.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = [] }
 
 [profile.release]
 codegen-units = 1
